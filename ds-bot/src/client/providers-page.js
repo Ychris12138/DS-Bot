@@ -15,6 +15,7 @@ import { hostText, t } from './i18n.js'
 import { ChatGPTSettings } from './chatgpt-settings.js'
 import { MODEL_EDITOR_CSS, ModelsEditor, modelRows } from './model-editor.js'
 import { RETRY_EDITOR_CSS, RetryEditor } from './retry-editor.js'
+import { lruGet, lruSet } from './lru.js'
 
 const PROTOCOL_NAMES = {
   'openai-completions': 'OpenAI Chat Completions',
@@ -253,6 +254,7 @@ function AddChooser({ actions }) {
 // A draft holds while the provider reads as it did when the draft began: an edit to
 // another provider moves the shared revision but not this one.
 const drafts = new Map()
+const MAX_PROVIDER_DRAFTS = 64
 
 function initialDraft(detail, kind) {
   return {
@@ -326,7 +328,7 @@ function ProviderEditor({ kind, id, actions, roster }) {
 
   const adopt = (next, keepDraft) => {
     const start = initialDraft(next, kind)
-    const remembered = drafts.get(memoryKey)
+    const remembered = lruGet(drafts, memoryKey)
     setDetail(next)
     setBase(start)
     if (keepDraft && remembered && remembered.base === JSON.stringify(start)) setDraftState({ ...remembered.draft, key: '' })
@@ -350,7 +352,7 @@ function ProviderEditor({ kind, id, actions, roster }) {
       if (patch.api === GEMINI && current.api !== GEMINI) next.models = toGemini(next.models)
       if (detail) {
         const { key: _key, ...kept } = next
-        drafts.set(memoryKey, { base: JSON.stringify(base), draft: kept })
+        lruSet(drafts, memoryKey, { base: JSON.stringify(base), draft: kept }, MAX_PROVIDER_DRAFTS)
       }
       return next
     })
@@ -487,20 +489,23 @@ function ProviderEditor({ kind, id, actions, roster }) {
             onChange: value => setDraft({ api: value }),
           })) : null,
         customFields ? keyField : null)) : null,
-    detail.family !== undefined ? h(ModelsEditor, {
-      key: `models-${epoch}`,
-      detail: {
-        ...detail,
-        isCustom: customFields,
-        models: {
-          ...detail.models,
-          listable: customFields ? draft.baseURL.trim() !== '' : detail.models?.listable,
-          levelsOnly: api === GEMINI,
-          reasoningLevels: api === GEMINI ? (detail.models?.reasoningLevels ?? []).filter(level => GEMINI_LEVELS.includes(level)) : detail.models?.reasoningLevels,
+    detail.family !== undefined ? (() => {
+      const isGemini = customFields || fields.includes('api') ? api === GEMINI : detail.models?.levelsOnly === true
+      return h(ModelsEditor, {
+        key: `models-${epoch}`,
+        detail: {
+          ...detail,
+          isCustom: customFields,
+          models: {
+            ...detail.models,
+            listable: customFields ? draft.baseURL.trim() !== '' : detail.models?.listable,
+            levelsOnly: isGemini,
+            reasoningLevels: isGemini ? (detail.models?.reasoningLevels ?? []).filter(level => GEMINI_LEVELS.includes(level)) : detail.models?.reasoningLevels,
+          },
         },
-      },
-      draft, update: setDraft, disabled: !writable && !customFields, discover,
-    }) : null,
+        draft, update: setDraft, disabled: !writable && !customFields, discover,
+      })
+    })() : null,
     detail.retry ? h('section', { className: 'bt-set-section' },
       h('h3', null, t('Advanced')),
       h('div', { className: 'bt-set-card bt-pv-card bt-pv-fields' },

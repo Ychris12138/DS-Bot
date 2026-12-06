@@ -35,6 +35,24 @@ function makeStorage() {
   }
 }
 
+test('third-party locale bundles coexist with native dictionaries and dispose without removing a newer registration', () => {
+  const locale = createLocale('zh', { storage: makeStorage(), target: makeTarget() })
+  locale.register('ds-bot', 'zh', { Settings: '设置' })
+  const removeBundle = locale.register('example', {
+    en: { title: 'Usage for {name}', fallback: 'Fallback' },
+    zh: { title: '{name} 的用量' },
+  })
+  assert.equal(locale.t('example', 'title', { name: 'A' }), 'A 的用量')
+  assert.equal(locale.bind('example')('fallback'), 'Fallback')
+  const removeNew = locale.register('example', 'zh', { title: '新用量' })
+  removeBundle()
+  assert.equal(locale.t('example', 'title'), '新用量')
+  assert.equal(locale.bind('ds-bot')('Settings'), '设置')
+  removeNew()
+  assert.equal(locale.t('example', 'title'), 'title')
+  locale.dispose()
+})
+
 test('createLocale follows system languagechange events in auto mode and updates document lang and bindings', () => {
   const prevDoc = globalThis.document
   globalThis.document = { documentElement: { lang: '' } }
