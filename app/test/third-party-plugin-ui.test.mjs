@@ -42,6 +42,7 @@ const entryCode = `
   export { useDshSettingsBridge } from './ui/src/engine-settings-bridge.js'
   export { SidebarFooterActions, SidebarMainPanel, SidebarSlotRows, useSidebarPanel } from './ui/src/sidebar-slots.js'
   export { MarkdownText } from './ui/src/primitives.js'
+  export { MarkdownImageSession } from './ui/src/markdown-image.js'
   export {
     createDshClientLoader,
     createDshConnectionRpc,
@@ -540,12 +541,12 @@ test('third-party dsh-ui markdown fence renders inside MarkdownText and falls ba
     '```',
   ].join('\n')
 
-  const html = mod.renderToStaticMarkup(h(mod.MarkdownText, {
+  const html = mod.renderToStaticMarkup(h(mod.MarkdownImageSession.Provider, { value: 'outer-session' }, h(mod.MarkdownText, {
     text: md,
     sessionId: 'sess-99',
     streaming: false,
     labels: { code: { copyLabel: 'Copy', copiedLabel: 'Copied' } },
-  }))
+  })))
 
   assert.match(html, /dsb-fence-seat dsb-dsh-plugin-surface/, 'dsh-ui fence mounts inside fence seat')
   assert.match(html, /data-genui-card="Revenue Q4"/, 'dsh-ui fence renderer receives parsed code')

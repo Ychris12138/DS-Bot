@@ -633,9 +633,10 @@ export function MarkdownText({ text, labels, variant, streaming = false, onOpenF
     [resolvedSessionId, resolvedBotId, resolvedBaseDir],
   )
   const workspaceImages = imageCtx !== null
+  const fenceSessionId = sessionId ?? resolvedSessionId ?? undefined
   const fenceContextValue = useMemo(
-    () => ({ streaming: Boolean(streaming), sessionId: resolvedSessionId ?? undefined }),
-    [streaming, resolvedSessionId],
+    () => ({ streaming: Boolean(streaming), sessionId: fenceSessionId }),
+    [streaming, fenceSessionId],
   )
   const urlTransform = workspaceImages
     ? (linkFiles ? linkedWorkspaceImageUrlTransform : workspaceImageUrlTransform)
